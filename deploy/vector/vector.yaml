@@ -1,0 +1,27 @@
+sources:
+  container_logs:
+    type: docker_logs
+    include_containers:
+      - web_gateway
+      - api_worker
+
+transforms:
+  normalize_and_redact:
+    type: remap
+    inputs:
+      - container_logs
+    source: |
+      .severity = downcase(string!(.level ?? "info"))
+      .message = replace(string!(.message ?? ""), r'(?i)(token|password|secret)=[^\s]+', "$1=[REDACTED]")
+
+sinks:
+  loki_central:
+    type: loki
+    inputs:
+      - normalize_and_redact
+    endpoint: https://loki.example.com
+    encoding:
+      codec: json
+    labels:
+      node: "${NODE_ID:-edge-node}"
+      stack: "fleet-observability"
